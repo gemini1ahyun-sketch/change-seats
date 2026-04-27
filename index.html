@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>교실 자리 배치 추첨기</title>
+    <!-- html2canvas 라이브러리 추가 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: rgba(255, 255, 255, 0.1);
+            --card-border: rgba(255, 255, 255, 0.3);
+            --accent-color: #38bdf8;
+            --text-white: #f8fafc;
+            --blackboard-green: #065f46;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-white);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow-x: hidden;
+            padding: 20px;
+        }
+
+        /* 설정 화면 */
+        .setup-container {
+            background: rgba(30, 41, 59, 0.7);
+            padding: 2rem;
+            border-radius: 1rem;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+            max-width: 500px;
+            width: 100%;
+            margin-top: 50px;
+            text-align: center;
+            border: 1px solid var(--card-border);
+        }
+
+        h1 {
+            margin-bottom: 1.5rem;
+            font-size: 1.8rem;
+            color: var(--accent-color);
+        }
+
+        .input-group {
+            margin-bottom: 1.5rem;
+            text-align: left;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+        }
+
+        input[type="number"] {
+            width: 100%;
+            padding: 0.8rem;
+            border-radius: 0.5rem;
+            border: 1px solid #334155;
+            background: #1e293b;
+            color: white;
+            font-size: 1.1rem;
+        }
+
+        .radio-group {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .radio-item {
+            position: relative;
+        }
+
+        .radio-item input {
+            position: absolute;
+            opacity: 0;
+            cursor: pointer;
+        }
+
+        .radio-label {
+            display: block;
+            padding: 10px;
+            background: #334155;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.9rem;
+        }
+
+        .radio-item input:checked + .radio-label {
+            background: var(--accent-color);
+            color: #0f172a;
+            font-weight: bold;
+        }
+
+        .btn {
+            cursor: pointer;
+            border: none;
+            border-radius: 0.5rem;
+            padding: 1rem 2rem;
+            font-size: 1.1rem;
+            font-weight: bold;
+            transition: transform 0.1s, background 0.2s;
+            width: 100%;
+            margin-top: 10px;
+        }
+
+        .btn-primary {
+            background: var(--accent-color);
+            color: #0f172a;
+        }
+
+        .btn-primary:hover {
+            background: #7dd3fc;
+        }
+
+        .btn-primary:active {
+            transform: scale(0.98);
+        }
+
+        /* 결과 화면 */
+        #result-screen {
+            display: none;
+            width: 100%;
+            max-width: 1400px;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .blackboard {
+            width: 80%;
+            max-width: 600px;
+            background-color: var(--blackboard-green);
+            color: white;
+            padding: 15px;
+            text-align: center;
+            font-weight: bold;
+            border-radius: 5px;
+            margin-bottom: 40px;
+            border: 4px solid #3d2b1f; /* 나무 프레임 느낌 */
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+            font-size: 1.5rem;
+            letter-spacing: 5px;
+        }
+
+        /* 그리드 영역 */
+        #seat-grid {
+            display: grid;
+            gap: 20px;
+            justify-content: center;
+            width: 100%;
+            padding: 20px;
+            margin-bottom: 80px;
+        }
+
+        /* 자리 그룹 (1인/2인/3인 묶음) */
+        .seat-group {
+            display: flex;
+            gap: 5px;
+            padding: 8px;
+            border: 2px dashed var(--card-border);
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.05);
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* 개별 자리 카드 */
+        .seat-card {
+            width: 80px;
+            height: 100px;
+            background: white;
+            color: #0f172a;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            font-weight: 800;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            transition: transform 0.3s;
+            animation: fadeIn 0.5s ease-out forwards;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .empty-card {
+            width: 80px;
+            height: 100px;
+            background: transparent;
+            border: 1px dashed rgba(255,255,255,0.1);
+            border-radius: 8px;
+        }
+
+        /* 하단 컨트롤 바 */
+        .controls {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 10px;
+            background: rgba(15, 23, 42, 0.9);
+            padding: 10px 20px;
+            border-radius: 50px;
+            border: 1px solid var(--card-border);
+            backdrop-filter: blur(10px);
+            z-index: 100;
+        }
+
+        .btn-circle {
+            background: #334155;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            white-space: nowrap;
+        }
+
+        .btn-circle:hover {
+            background: #475569;
+        }
+
+        .btn-accent {
+            background: var(--accent-color);
+            color: #0f172a;
+            font-weight: bold;
+        }
+
+        /* 반응형 대응 */
+        @media (max-width: 1024px) {
+            .seat-card, .empty-card {
+                width: 60px;
+                height: 80px;
+                font-size: 1.5rem;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .seat-card, .empty-card {
+                width: 50px;
+                height: 70px;
+                font-size: 1.2rem;
+            }
+            #seat-grid {
+                gap: 10px;
+                padding: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- [1] 입력 설정 화면 -->
+    <div id="setup-screen" class="setup-container">
+        <h1>🏫 좌석 배치 추첨 (5행 고정)</h1>
+        
+        <div class="input-group">
+            <label for="student-count">총 학생 수</label>
+            <input type="number" id="student-count" min="1" max="100" value="30">
+        </div>
+
+        <div class="input-group">
+            <label>자리 배치 방식</label>
+            <div class="radio-group">
+                <div class="radio-item">
+                    <input type="radio" name="mode" id="mode1" value="1" checked>
+                    <label for="mode1" class="radio-label">1인 1자리</label>
+                </div>
+                <div class="radio-item">
+                    <input type="radio" name="mode" id="mode2" value="2">
+                    <label for="mode2" class="radio-label">2인 1자리</label>
+                </div>
+                <div class="radio-item">
+                    <input type="radio" name="mode" id="mode3" value="3">
+                    <label for="mode3" class="radio-label">3인 1자리</label>
+                </div>
+            </div>
+        </div>
+
+        <button id="start-btn" class="btn btn-primary">자리 배치 시작</button>
+    </div>
+
+    <!-- [2] 배치 결과 화면 -->
+    <div id="result-screen">
+        <div class="blackboard">칠 판 (FRONT)</div>
+        
+        <div id="seat-grid">
+            <!-- 자리가 동적으로 생성됨 -->
+        </div>
+
+        <div class="controls">
+            <button id="retry-btn" class="btn-circle btn-accent">다시 뽑기</button>
+            <button id="fullscreen-btn" class="btn-circle">전체화면</button>
+            <button id="save-btn" class="btn-circle">이미지로 저장</button>
+            <button id="back-btn" class="btn-circle">설정으로</button>
+        </div>
+    </div>
+
+    <script>
+        const setupScreen = document.getElementById('setup-screen');
+        const resultScreen = document.getElementById('result-screen');
+        const seatGrid = document.getElementById('seat-grid');
+        
+        const startBtn = document.getElementById('start-btn');
+        const retryBtn = document.getElementById('retry-btn');
+        const backBtn = document.getElementById('back-btn');
+        const saveBtn = document.getElementById('save-btn');
+        const fullscreenBtn = document.getElementById('fullscreen-btn');
+
+        let currentConfig = {
+            count: 30,
+            mode: 1
+        };
+
+        // 셔플 알고리즘 (Fisher-Yates)
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        // 자리 배치 실행
+        function initSeats() {
+            const count = parseInt(document.getElementById('student-count').value);
+            const mode = parseInt(document.querySelector('input[name="mode"]:checked').value);
+            
+            if (isNaN(count) || count < 1) {
+                alert("올바른 학생 수를 입력해주세요.");
+                return;
+            }
+
+            currentConfig = { count, mode };
+            renderSeats();
+            
+            setupScreen.style.display = 'none';
+            resultScreen.style.display = 'flex';
+        }
+
+        function renderSeats() {
+            const { count, mode } = currentConfig;
+            seatGrid.innerHTML = '';
+
+            // 학생 번호 생성 및 셔플
+            let numbers = Array.from({ length: count }, (_, i) => i + 1);
+            numbers = shuffle(numbers);
+
+            // [핵심] 5행 고정 알고리즘
+            // totalGroups: 필요한 총 책상(묶음) 수
+            const totalGroups = Math.ceil(count / mode);
+            
+            // 5행이 되기 위해 필요한 가로 열(Column) 계산
+            // 예: 30명, 1인1자리 -> 30그룹 / 5행 = 6열
+            // 예: 31명, 1인1자리 -> 31그룹 / 5행 = 6.2 -> 7열
+            const cols = Math.ceil(totalGroups / 5);
+
+            seatGrid.style.gridTemplateColumns = `repeat(${cols}, auto)`;
+
+            // 배치 로직 (순서대로 채우기)
+            for (let i = 0; i < totalGroups; i++) {
+                const groupDiv = document.createElement('div');
+                groupDiv.className = 'seat-group';
+                if (mode === 1) groupDiv.style.border = 'none'; // 1인실은 테두리 생략
+
+                for (let j = 0; j < mode; j++) {
+                    const studentIdx = i * mode + j;
+                    if (studentIdx < count) {
+                        const card = document.createElement('div');
+                        card.className = 'seat-card';
+                        card.innerText = numbers[studentIdx];
+                        card.style.animationDelay = `${studentIdx * 0.03}s`;
+                        groupDiv.appendChild(card);
+                    } else if (mode > 1) {
+                        // 짝꿍이나 3인 자리에 빈 자리가 생길 경우 placeholder
+                        const empty = document.createElement('div');
+                        empty.className = 'empty-card';
+                        groupDiv.appendChild(empty);
+                    }
+                }
+                seatGrid.appendChild(groupDiv);
+            }
+        }
+
+        // 이미지 저장 기능
+        async function saveAsImage() {
+            const resultArea = document.getElementById('result-screen');
+            const controls = document.querySelector('.controls');
+            
+            controls.style.display = 'none';
+            
+            try {
+                const canvas = await html2canvas(resultArea, {
+                    backgroundColor: '#0f172a',
+                    scale: 2
+                });
+                
+                const link = document.createElement('a');
+                link.download = `자리배치결과_5행_${new Date().getTime()}.png`;
+                link.href = canvas.toDataURL();
+                link.click();
+            } catch (err) {
+                console.error("Image saving failed", err);
+            } finally {
+                controls.style.display = 'flex';
+            }
+        }
+
+        // 전체화면 전환
+        function toggleFullscreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen();
+            } else {
+                if (document.exitFullscreen) {
+                    document.exitFullscreen();
+                }
+            }
+        }
+
+        // 이벤트 리스너
+        startBtn.addEventListener('click', initSeats);
+        retryBtn.addEventListener('click', renderSeats);
+        backBtn.addEventListener('click', () => {
+            setupScreen.style.display = 'block';
+            resultScreen.style.display = 'none';
+        });
+        saveBtn.addEventListener('click', saveAsImage);
+        fullscreenBtn.addEventListener('click', toggleFullscreen);
+
+        document.getElementById('student-count').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') initSeats();
+        });
+
+    </script>
+</body>
+</html>
